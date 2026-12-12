@@ -1,1 +1,21 @@
+-- ============================================================================
+-- Student Name : Mugisha Igor
+-- Student ID   : 27104
+-- Group        : Group D
+-- Project      : HotelGuard
+-- Phase        : V - Function Returning Active Stays
+-- ============================================================================
 
+CREATE OR REPLACE FUNCTION fn_hg_active_stay_count
+  RETURN NUMBER
+IS
+  v_count NUMBER := 0;
+BEGIN
+  SELECT COUNT(*)
+  INTO v_count
+  FROM hg_stays
+  WHERE stay_status = 'ACTIVE';
+
+  RETURN v_count;
+END fn_hg_active_stay_count;
+/
