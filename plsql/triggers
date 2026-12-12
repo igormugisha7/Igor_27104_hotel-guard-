@@ -1,1 +1,40 @@
+-- ============================================================================
+-- Student Name : Mugisha Igor
+-- Student ID   : 27104
+-- Group        : Group D
+-- Project      : HotelGuard
+-- Phase        : VI - Compound Trigger Enforcing DML Rules & Auditing
+-- ============================================================================
 
+CREATE OR REPLACE TRIGGER trg_hg_stays_compound
+  FOR INSERT OR UPDATE OR DELETE ON hg_stays
+  COMPOUND TRIGGER
+
+  v_eff_date DATE := pkg_hg_test_ctx.get_effective_date;
+  v_dml_type VARCHAR2(15);
+  v_rule_msg VARCHAR2(255);
+
+  BEFORE STATEMENT IS
+  BEGIN
+    IF INSERTING THEN
+      v_dml_type := 'INSERT';
+    ELSIF UPDATING THEN
+      v_dml_type := 'UPDATE';
+    ELSE
+      v_dml_type := 'DELETE';
+    END IF;
+
+    v_rule_msg := fn_hg_check_dml_restricted(v_eff_date);
+
+    IF v_rule_msg <> 'ALLOWED' THEN
+      sp_hg_write_audit('HG_STAYS', v_dml_type, 'DENIED', v_rule_msg, v_eff_date);
+      RAISE_APPLICATION_ERROR(-20001, v_rule_msg);
+    END IF;
+  END BEFORE STATEMENT;
+
+  AFTER STATEMENT IS
+  BEGIN
+    sp_hg_write_audit('HG_STAYS', v_dml_type, 'ALLOWED', 'DML permitted by policy', v_eff_date);
+  END AFTER STATEMENT;
+END trg_hg_stays_compound;
+/
