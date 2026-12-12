@@ -1,1 +1,36 @@
+-- ============================================================================
+-- Student Name : Mugisha Igor
+-- Student ID   : 27104
+-- Group        : Group D
+-- Project      : HotelGuard
+-- Phase        : VI - Autonomous Transaction Audit Procedure
+-- ============================================================================
 
+CREATE OR REPLACE PROCEDURE sp_hg_write_audit (
+  p_table_name  IN VARCHAR2,
+  p_dml_type    IN VARCHAR2,
+  p_status      IN VARCHAR2,
+  p_reason      IN VARCHAR2,
+  p_action_date IN DATE DEFAULT SYSDATE
+) IS
+  PRAGMA AUTONOMOUS_TRANSACTION;
+BEGIN
+  INSERT INTO hg_audit_log (
+    db_user,
+    action_date,
+    table_name,
+    dml_type,
+    status,
+    reason
+  ) VALUES (
+    USER,
+    p_action_date,
+    p_table_name,
+    p_dml_type,
+    p_status,
+    SUBSTR(p_reason, 1, 255)
+  );
+
+  COMMIT;
+END sp_hg_write_audit;
+/
