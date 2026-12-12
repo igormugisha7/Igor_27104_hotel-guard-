@@ -1,1 +1,66 @@
+-- ============================================================================
+-- Student Name : Mugisha Igor
+-- Student ID   : 27104
+-- Group        : Group D
+-- Project      : HotelGuard
+-- Phase        : VI/VII - Audit Log & Security Monitoring Queries
+-- ============================================================================
 
+-- 1. Recent audit entries ordered by newest first
+SELECT audit_id,
+       db_user,
+       TO_CHAR(action_date, 'YYYY-MM-DD HH24:MI:SS') AS action_timestamp,
+       table_name,
+       dml_type,
+       status,
+       reason
+FROM hg_audit_log
+ORDER BY audit_id DESC;
+
+-- 2. Summary of ALLOWED vs DENIED actions by table and DML operation
+SELECT table_name,
+       dml_type,
+       status,
+       COUNT(*) AS total_events
+FROM hg_audit_log
+GROUP BY table_name, dml_type, status
+ORDER BY table_name, dml_type, status;
+
+-- 3. Denied attempts per database user and day
+SELECT db_user,
+       TRUNC(action_date) AS event_day,
+       COUNT(*) AS denied_count
+FROM hg_audit_log
+WHERE status = 'DENIED'
+GROUP BY db_user, TRUNC(action_date)
+ORDER BY event_day DESC, db_user;
+
+hotel_operations_queries.sql
+
+-- ============================================================================
+-- Student Name : Mugisha Igor
+-- Student ID   : 27104
+-- Group        : Group D
+-- Project      : HotelGuard
+-- Phase        : V/VII - Operational & Security Log Queries
+-- ============================================================================
+
+-- Active stays count via PL/SQL function
+SELECT fn_hg_active_stay_count() AS active_stays FROM dual;
+
+-- Current occupancy view
+SELECT *
+FROM v_hg_room_occupancy
+ORDER BY room_number;
+
+-- Security events joined with room details
+SELECT l.log_id,
+       r.room_number,
+       r.room_type,
+       l.event_type,
+       l.severity,
+       TO_CHAR(l.logged_at, 'YYYY-MM-DD HH24:MI:SS') AS logged_at,
+       l.notes
+FROM hg_security_logs l
+LEFT JOIN hg_rooms r ON l.room_id = r.room_id
+ORDER BY l.log_id DESC;
