@@ -1,1 +1,34 @@
+-- ============================================================================
+-- Student Name : Mugisha Igor
+-- Student ID   : 27104
+-- Group        : Group D
+-- Project      : HotelGuard
+-- Phase        : VI - Test Context Package for Date Simulation
+-- ============================================================================
 
+CREATE OR REPLACE PACKAGE pkg_hg_test_ctx AS
+  PROCEDURE set_test_date(p_date IN DATE);
+  PROCEDURE clear_test_date;
+  FUNCTION get_effective_date RETURN DATE;
+END pkg_hg_test_ctx;
+/
+
+CREATE OR REPLACE PACKAGE BODY pkg_hg_test_ctx AS
+  g_test_date DATE := NULL;
+
+  PROCEDURE set_test_date(p_date IN DATE) IS
+  BEGIN
+    g_test_date := p_date;
+  END set_test_date;
+
+  PROCEDURE clear_test_date IS
+  BEGIN
+    g_test_date := NULL;
+  END clear_test_date;
+
+  FUNCTION get_effective_date RETURN DATE IS
+  BEGIN
+    RETURN NVL(g_test_date, SYSDATE);
+  END get_effective_date;
+END pkg_hg_test_ctx;
+/
