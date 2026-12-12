@@ -1,1 +1,96 @@
+test_triggers_and_audit.sql
+-- ============================================================================
+-- Student Name : Mugisha Igor
+-- Student ID   : 27104
+-- Group        : Group D
+-- Project      : HotelGuard
+-- Phase        : VI/VII - Automated Trigger & Audit Verification Test
+-- ============================================================================
 
+SET SERVEROUTPUT ON;
+
+DECLARE
+  v_room_id  NUMBER;
+  v_guest_id NUMBER;
+  v_stay_id  NUMBER;
+BEGIN
+  SELECT room_id INTO v_room_id FROM hg_rooms WHERE room_number = '101';
+  SELECT guest_id INTO v_guest_id FROM hg_guests WHERE id_number = 'NID-RW-1002';
+
+  -- Test 1: Simulate a weekday (Monday, Dec 14, 2026) -> Expect ORA-20001 & DENIED audit row
+  pkg_hg_test_ctx.set_test_date(DATE '2026-12-14');
+  BEGIN
+    INSERT INTO hg_stays (room_id, guest_id, check_in_date, check_out_date, stay_status)
+    VALUES (v_room_id, v_guest_id, DATE '2026-12-14', NULL, 'ACTIVE');
+    DBMS_OUTPUT.PUT_LINE('FAIL: Weekday INSERT should have been denied.');
+  EXCEPTION
+    WHEN OTHERS THEN
+      DBMS_OUTPUT.PUT_LINE('PASS (Weekday blocked): ' || SQLERRM);
+  END;
+
+  -- Test 2: Simulate a weekend day (Saturday, Dec 19, 2026) -> Expect ALLOWED audit row
+  pkg_hg_test_ctx.set_test_date(DATE '2026-12-19');
+  INSERT INTO hg_stays (room_id, guest_id, check_in_date, check_out_date, stay_status)
+  VALUES (v_room_id, v_guest_id, DATE '2026-12-19', DATE '2026-12-20', 'COMPLETED')
+  RETURNING stay_id INTO v_stay_id;
+
+  DBMS_OUTPUT.PUT_LINE('PASS (Weekend INSERT allowed): STAY_ID=' || v_stay_id);
+
+  -- Clean up test stay on weekend so seed stays stay clean
+  DELETE FROM hg_stays WHERE stay_id = v_stay_id;
+  COMMIT;
+
+  -- Always reset test date context
+  pkg_hg_test_ctx.clear_test_date;
+  DBMS_OUTPUT.PUT_LINE('Test date context cleared.');
+END;
+/
+
+SELECT audit_id, db_user, table_name, dml_type, status, reason
+FROM hg_audit_log
+ORDER BY audit_id DESC
+FETCH FIRST 5 ROWS ONLY;
+
+test_security_and_sql_injection.sql
+
+-- ============================================================================
+-- Student Name : Mugisha Igor
+-- Student ID   : 27104
+-- Group        : Group D
+-- Project      : HotelGuard
+-- Phase        : VI/VII - SQL Injection & Secure Lookup Test
+-- ============================================================================
+
+SET SERVEROUTPUT ON;
+
+DECLARE
+  v_rc           SYS_REFCURSOR;
+  v_room_id      hg_rooms.room_id%TYPE;
+  v_room_number  hg_rooms.room_number%TYPE;
+  v_floor_num    hg_rooms.floor_num%TYPE;
+  v_room_type    hg_rooms.room_type%TYPE;
+  v_nightly_rate hg_rooms.nightly_rate%TYPE;
+  v_status       hg_rooms.status%TYPE;
+BEGIN
+  -- Valid room lookup
+  sp_hg_search_room_secure('101', v_rc);
+  LOOP
+    FETCH v_rc INTO v_room_id, v_room_number, v_floor_num, v_room_type, v_nightly_rate, v_status;
+    EXIT WHEN v_rc%NOTFOUND;
+    DBMS_OUTPUT.PUT_LINE('PASS (Valid lookup): Room ' || v_room_number || ' (' || v_status || ')');
+  END LOOP;
+  CLOSE v_rc;
+
+  -- Malicious SQL injection payload -> Expect ORA-20020
+  BEGIN
+    sp_hg_search_room_secure('101'' OR ''1''=''1', v_rc);
+    IF v_rc%ISOPEN THEN
+      CLOSE v_rc;
+    END IF;
+    DBMS_OUTPUT.PUT_LINE('FAIL: SQL injection input was not blocked.');
+  EXCEPTION
+    WHEN OTHERS THEN
+      DBMS_OUTPUT.PUT_LINE('PASS (SQL injection blocked): ' || SQLERRM);
+  END;
+END;
+/
