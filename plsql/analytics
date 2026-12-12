@@ -1,1 +1,18 @@
+-- ============================================================================
+-- Student Name : Mugisha Igor
+-- Student ID   : 27104
+-- Group        : Group D
+-- Project      : HotelGuard
+-- Phase        : V - Window Function & Cursor Occupancy Analysis
+-- ============================================================================
 
+SELECT r.room_number,
+       r.room_type,
+       r.nightly_rate,
+       COUNT(s.stay_id) AS stay_count,
+       RANK() OVER (PARTITION BY r.room_type ORDER BY COUNT(s.stay_id) DESC) AS type_stay_rank,
+       SUM(r.nightly_rate) OVER (ORDER BY r.room_id) AS cumulative_rate
+FROM hg_rooms r
+LEFT JOIN hg_stays s ON r.room_id = s.room_id
+GROUP BY r.room_id, r.room_number, r.room_type, r.nightly_rate
+ORDER BY r.room_number;
